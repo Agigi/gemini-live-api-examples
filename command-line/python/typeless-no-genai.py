@@ -23,7 +23,7 @@ CHANNELS = 1
 SEND_SAMPLE_RATE = 16000
 CHUNK_SIZE = 1024
 
-DEFAULT_MODEL = "gemini-3.8-live"
+MODEL = "gemini-3.8-live"
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 
 audio_queue_mic = asyncio.Queue(maxsize=10)
@@ -86,11 +86,24 @@ async def receive_from_gemini(ws, show_raw_asr: bool = True):
     """Receives responses from Gemini Live API, decodes text transcription and tool calls."""
     current_state = None  # None, 'input', 'output'
 
+    def reset_line():
+        nonlocal current_state
+        if current_state is not None:
+            print("\033[0m")
+            current_state = None
+
+    def begin_state(state: str, prefix: str):
+        nonlocal current_state
+        if current_state != state:
+            reset_line()
+            print(prefix, end="", flush=True)
+            current_state = state
+
     async for raw_msg in ws:
         msg = json.loads(raw_msg)
         server_content = msg.get("serverContent", {})
         
-        # Dual-path collection: top-level toolCall and modelTurn.parts
+        # Dual-path collection: top-level toolCall and modelTurn.parts (single pass)
         incoming_calls = []
         raw_tool_call = msg.get("toolCall") or msg.get("tool_call") or server_content.get("toolCall") or server_content.get("tool_call")
         if raw_tool_call:
@@ -99,46 +112,35 @@ async def receive_from_gemini(ws, show_raw_asr: bool = True):
 
         model_turn = server_content.get("modelTurn", {})
         parts = model_turn.get("parts", [])
+        part_text = None
         for part in parts:
             fc = part.get("functionCall") or part.get("function_call")
             if fc:
                 if not any(c.get("id") == fc.get("id") for c in incoming_calls if c.get("id")):
                     incoming_calls.append(fc)
+            elif part_text is None and "text" in part and not part.get("thought", False):
+                part_text = part["text"]
 
         if server_content:
             # 1. Real-time ASR (Instant Speech-to-Text as you speak)
             input_transcription = server_content.get("inputTranscription")
             if show_raw_asr and input_transcription and "text" in input_transcription:
-                if current_state != 'input':
-                    if current_state is not None:
-                        print("\033[0m")
-                    print("\033[90m[Listening...]: \033[3m", end="", flush=True)
-                    current_state = 'input'
+                begin_state('input', "\033[90m[Listening...]: \033[3m")
                 print(input_transcription["text"], end="", flush=True)
 
             # 2. Polished Model Text Output (Cleaned, punctuated, filler-words removed)
             output_transcription = server_content.get("outputTranscription")
-            text_chunk = None
-            if output_transcription and "text" in output_transcription:
-                text_chunk = output_transcription["text"]
-            else:
-                for part in parts:
-                    if "text" in part and not part.get("thought", False):
-                        text_chunk = part["text"]
-                        break
-
+            text_chunk = (
+                output_transcription["text"]
+                if output_transcription and "text" in output_transcription
+                else part_text
+            )
             if text_chunk:
-                if current_state != 'output':
-                    if current_state is not None:
-                        print("\033[0m")
-                    print("\033[92m[Typeless Result]: \033[1m", end="", flush=True)
-                    current_state = 'output'
+                begin_state('output', "\033[92m[Typeless Result]: \033[1m")
                 print(text_chunk, end="", flush=True)
 
             if server_content.get("turnComplete"):
-                if current_state is not None:
-                    print("\033[0m")
-                    current_state = None
+                reset_line()
 
             # Check interaction status (Background reasoning tracking)
             interaction_status = (
@@ -149,14 +151,10 @@ async def receive_from_gemini(ws, show_raw_asr: bool = True):
             )
             if interaction_status:
                 if interaction_status == "IN_PROGRESS":
-                    if current_state is not None:
-                        print("\033[0m")
-                        current_state = None
+                    reset_line()
                     print("\n\033[90m⚡ [Thinking... IN_PROGRESS]\033[0m", flush=True)
                 elif interaction_status == "REQUIRES_ACTION":
-                    if current_state is not None:
-                        print("\033[0m")
-                        current_state = None
+                    reset_line()
                     print("\n\033[92m✅ [Ready REQUIRES_ACTION]\033[0m", flush=True)
 
         # 3. Function Call Mechanism (If Gemini invokes submit_transcript tool)
@@ -187,7 +185,7 @@ async def receive_from_gemini(ws, show_raw_asr: bool = True):
                 await ws.send(json.dumps(tool_resp_msg))
 
 
-async def run(model_name: str, show_raw_asr: bool, use_function_call: bool, vocab_file: str = "special_vocabulary.txt"):
+async def run(show_raw_asr: bool, use_function_call: bool, vocab_file: str = "special_vocabulary.txt"):
     if not GEMINI_API_KEY:
         print("⚠️ 請先設定 GEMINI_API_KEY 環境變數。")
         print("範例 (CMD): set GEMINI_API_KEY=AIzaSy...")
@@ -239,13 +237,13 @@ async def run(model_name: str, show_raw_asr: bool, use_function_call: bool, voca
         system_instruction_text += "7. 請直接輸出最終整理好的純文字轉錄內容，不要包含其他說明。\n"
 
     ws_url = f"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={GEMINI_API_KEY}"
-    print(f"[Typeless] 連接至 Gemini Live API (Pure WebSocket, {model_name})...")
+    print(f"[Typeless] 連接至 Gemini Live API (Pure WebSocket, {MODEL})...")
 
     try:
         async with websockets.connect(ws_url) as ws:
             setup_message = {
                 "setup": {
-                    "model": f"models/{model_name}",
+                    "model": f"models/{MODEL}",
                     "generationConfig": {
                         "responseModalities": ["AUDIO"]
                     },
@@ -284,13 +282,12 @@ async def run(model_name: str, show_raw_asr: bool, use_function_call: bool, voca
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Pure WebSocket Typeless AI Voice Dictation CLI using Gemini Live API")
-    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Gemini Live Model (default: {DEFAULT_MODEL})")
     parser.add_argument("--no-raw-asr", action="store_true", help="隱藏即時 ASR 聽寫預覽")
     parser.add_argument("--use-function-call", action="store_true", help="啟用 Function Calling 機制接收結構化文字")
     parser.add_argument("--vocab-file", default="special_vocabulary.txt", help="特殊詞彙文字檔路徑 (預設: special_vocabulary.txt)")
     args = parser.parse_args()
 
     try:
-        asyncio.run(run(args.model, show_raw_asr=not args.no_raw_asr, use_function_call=args.use_function_call, vocab_file=args.vocab_file))
+        asyncio.run(run(show_raw_asr=not args.no_raw_asr, use_function_call=args.use_function_call, vocab_file=args.vocab_file))
     except KeyboardInterrupt:
         print("\n[Typeless] 使用者中斷程式。")

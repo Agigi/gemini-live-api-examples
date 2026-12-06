@@ -17,7 +17,7 @@ SEND_SAMPLE_RATE = 16000
 CHUNK_SIZE = 1024
 
 # Live API configuration
-DEFAULT_MODEL = "gemini-3.8-live"
+MODEL = "gemini-3.8-live"
 
 audio_queue_mic = asyncio.Queue(maxsize=10)
 pya = pyaudio.PyAudio()
@@ -79,7 +79,20 @@ async def send_realtime(session):
 async def receive_responses(session, show_raw_asr: bool = True):
     """Receives responses from Gemini Live API and prints transcription to command line."""
     current_state = None  # None, 'input', 'output'
-    
+
+    def reset_line():
+        nonlocal current_state
+        if current_state is not None:
+            print("\033[0m")
+            current_state = None
+
+    def begin_state(state: str, prefix: str):
+        nonlocal current_state
+        if current_state != state:
+            reset_line()
+            print(prefix, end="", flush=True)
+            current_state = state
+
     while True:
         async for response in session.receive():
             server_content = response.server_content
@@ -92,13 +105,8 @@ async def receive_responses(session, show_raw_asr: bool = True):
             if server_content:
                 # 1. Real-time ASR (Instant Speech-to-Text as you speak)
                 if show_raw_asr and server_content.input_transcription and server_content.input_transcription.text:
-                    if current_state != 'input':
-                        if current_state is not None:
-                            print("\033[0m")
-                        print("\033[90m[Listening...]: \033[3m", end="", flush=True)
-                        current_state = 'input'
-                    t = server_content.input_transcription.text
-                    print(t, end="", flush=True)
+                    begin_state('input', "\033[90m[Listening...]: \033[3m")
+                    print(server_content.input_transcription.text, end="", flush=True)
 
                 # 2. Polished Model Text Output (Cleaned, punctuated, filler-words removed)
                 text_chunk = None
@@ -115,29 +123,19 @@ async def receive_responses(session, show_raw_asr: bool = True):
                                 text_chunk = part.text
 
                 if text_chunk:
-                    if current_state != 'output':
-                        if current_state is not None:
-                            print("\033[0m")
-                        print("\033[92m[Typeless Result]: \033[1m", end="", flush=True)
-                        current_state = 'output'
+                    begin_state('output', "\033[92m[Typeless Result]: \033[1m")
                     print(text_chunk, end="", flush=True)
 
                 if server_content.turn_complete:
-                    if current_state is not None:
-                        print("\033[0m")
-                        current_state = None
+                    reset_line()
 
                 if hasattr(server_content, "interaction_status") and server_content.interaction_status:
                     status_str = server_content.interaction_status.name if hasattr(server_content.interaction_status, "name") else str(server_content.interaction_status)
                     if status_str == "IN_PROGRESS":
-                        if current_state is not None:
-                            print("\033[0m")
-                            current_state = None
+                        reset_line()
                         print("\n\033[90m⚡ [Thinking... IN_PROGRESS]\033[0m", flush=True)
                     elif status_str == "REQUIRES_ACTION":
-                        if current_state is not None:
-                            print("\033[0m")
-                            current_state = None
+                        reset_line()
                         print("\n\033[92m✅ [Ready REQUIRES_ACTION]\033[0m", flush=True)
 
             # 3. Function Call Mechanism (If Gemini invokes submit_transcript tool)
@@ -171,7 +169,7 @@ def load_special_vocabulary(vocab_file: str) -> list[str]:
         print(f"[Typeless Warning] Failed to read vocabulary file '{vocab_file}': {e}")
         return []
 
-async def run(model_name: str, show_raw_asr: bool, use_function_call: bool, vocab_file: str = "special_vocabulary.txt"):
+async def run(show_raw_asr: bool, use_function_call: bool, vocab_file: str = "special_vocabulary.txt"):
     client = genai.Client()
 
     vocab_words = load_special_vocabulary(vocab_file)
@@ -209,9 +207,9 @@ async def run(model_name: str, show_raw_asr: bool, use_function_call: bool, voca
         tools=tools if tools else None,
     )
 
-    print(f"[Typeless] Connecting to Gemini Live API ({model_name})...")
+    print(f"[Typeless] Connecting to Gemini Live API ({MODEL})...")
     try:
-        async with client.aio.live.connect(model=model_name, config=config) as session:
+        async with client.aio.live.connect(model=MODEL, config=config) as session:
             print("[Typeless] Connected! Start speaking now... (Press Ctrl+C to exit)\n" + "-"*50)
             async with asyncio.TaskGroup() as tg:
                 tg.create_task(listen_audio())
@@ -227,13 +225,12 @@ async def run(model_name: str, show_raw_asr: bool, use_function_call: bool, voca
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Typeless-style AI Voice Dictation CLI using Gemini Live API")
-    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Gemini Live Model (default: {DEFAULT_MODEL})")
     parser.add_argument("--no-raw-asr", action="store_true", help="Hide raw real-time speech recognition preview")
     parser.add_argument("--use-function-call", action="store_true", help="Enable Function Calling mechanism to receive structured text")
     parser.add_argument("--vocab-file", default="special_vocabulary.txt", help="Path to custom vocabulary text file (default: special_vocabulary.txt)")
     args = parser.parse_args()
 
     try:
-        asyncio.run(run(args.model, show_raw_asr=not args.no_raw_asr, use_function_call=args.use_function_call, vocab_file=args.vocab_file))
+        asyncio.run(run(show_raw_asr=not args.no_raw_asr, use_function_call=args.use_function_call, vocab_file=args.vocab_file))
     except KeyboardInterrupt:
         print("\n[Typeless] Interrupted by user.")
