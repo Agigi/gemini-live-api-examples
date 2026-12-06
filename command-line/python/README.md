@@ -107,3 +107,21 @@ python translate.py --target es
 - `--list-voices`: List available preset voices (`client.voices.list(type_=["prebuilt"])`) and exit.
 
 The script will stream the audio, play the original speaker softly in the background, print both the source and translated transcripts with their language codes (e.g., `[Source (en)]` / `[Translation (es)]`), and play the translated audio stream in real-time.
+
+## Real-time Microphone Translation (`translate-mic.py` & `translate-mic-no-genai.py`)
+
+Simultaneous speech-to-speech translation directly from your microphone using **Gemini 4 Live Translate** (`gemini-4-live-translate`), without requiring `ffmpeg`. Use headphones to prevent feedback loops while speaking and listening concurrently.
+
+### 1. GenAI SDK Version (`translate-mic.py`)
+
+```bash
+python translate-mic.py --target en
+```
+
+### 2. Pure WebSocket Version (`translate-mic-no-genai.py`)
+
+```bash
+python translate-mic-no-genai.py --target en
+```
+
+Both scripts support `--target` (defaults to `en`), `--system-instruction`, `--voice`, `--no-echo-target-language`, and `--list-voices`.
