@@ -17,7 +17,7 @@ SEND_SAMPLE_RATE = 16000
 CHUNK_SIZE = 1024
 
 # Live API configuration
-MODEL = "gemini-3.8-live"
+MODEL = "gemini-4-live"
 
 audio_queue_mic = asyncio.Queue(maxsize=10)
 pya = pyaudio.PyAudio()
@@ -134,9 +134,9 @@ async def receive_responses(session, show_raw_asr: bool = True):
                     if status_str == "IN_PROGRESS":
                         reset_line()
                         print("\n\033[90m⚡ [Thinking... IN_PROGRESS]\033[0m", flush=True)
-                    elif status_str == "REQUIRES_ACTION":
+                    elif status_str in ("IDLE", "REQUIRES_ACTION"):
                         reset_line()
-                        print("\n\033[92m✅ [Ready REQUIRES_ACTION]\033[0m", flush=True)
+                        print(f"\n\033[92m✅ [Ready {status_str}]\033[0m", flush=True)
 
             # 3. Function Call Mechanism (If Gemini invokes submit_transcript tool)
             if incoming_calls:
@@ -170,7 +170,7 @@ def load_special_vocabulary(vocab_file: str) -> list[str]:
         return []
 
 async def run(show_raw_asr: bool, use_function_call: bool, vocab_file: str = "special_vocabulary.txt"):
-    client = genai.Client()
+    client = genai.Client(http_options={"api_version": "v1beta"})
 
     vocab_words = load_special_vocabulary(vocab_file)
     vocab_instruction = ""

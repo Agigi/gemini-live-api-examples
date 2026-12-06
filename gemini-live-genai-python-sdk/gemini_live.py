@@ -11,7 +11,7 @@ class GeminiLive:
     """
     Handles the interaction with the Gemini Live API.
     """
-    def __init__(self, api_key, model, input_sample_rate, tools=None, tool_mapping=None, enable_thinking=False, thinking_level=None):
+    def __init__(self, api_key, model, input_sample_rate, tools=None, tool_mapping=None, enable_thinking=False, thinking_level=None, proactive_video=False):
         """
         Initializes the GeminiLive client.
 
@@ -22,16 +22,18 @@ class GeminiLive:
             tools (list, optional): List of tools to enable. Defaults to None.
             tool_mapping (dict, optional): Mapping of tool names to functions. Defaults to None.
             enable_thinking (bool, optional): Whether to send a thinking_config. Defaults to False.
-            thinking_level (str, optional): Thinking level (minimal, low, medium, high). Defaults to None.
+            thinking_level (str, optional): Thinking level (MINIMAL, LOW, MEDIUM, HIGH). Defaults to None.
+            proactive_video (bool, optional): Whether to enable proactive video responses. Defaults to False.
         """
         self.api_key = api_key
         self.model = model
         self.input_sample_rate = input_sample_rate
-        self.client = genai.Client(api_key=api_key)
+        self.client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
         self.tools = tools or []
         self.tool_mapping = tool_mapping or {}
         self.enable_thinking = enable_thinking
         self.thinking_level = thinking_level
+        self.proactive_video = proactive_video
 
     async def start_session(
         self,
@@ -42,12 +44,15 @@ class GeminiLive:
         audio_interrupt_callback=None,
         client_content_queue=None,
     ):
+        thinking_upper = (self.thinking_level or "").upper()
+        is_deep_thinking = thinking_upper in ("LOW", "MEDIUM", "HIGH")
+
         config_kwargs = {
             "response_modalities": [types.Modality.AUDIO],
             "speech_config": types.SpeechConfig(
                 voice_config=types.VoiceConfig(
                     prebuilt_voice_config=types.PrebuiltVoiceConfig(
-                        voice_name="Puck"
+                        voice_name="Fola"
                     )
                 )
             ),
@@ -55,13 +60,16 @@ class GeminiLive:
             "input_audio_transcription": types.AudioTranscriptionConfig(),
             "output_audio_transcription": types.AudioTranscriptionConfig(),
             "realtime_input_config": types.RealtimeInputConfig(
-                turn_coverage="TURN_INCLUDES_ONLY_ACTIVITY",
+                turn_coverage="TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO",
             ),
             "tools": self.tools,
         }
 
-        if self.enable_thinking and self.thinking_level:
-            config_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level=self.thinking_level)
+        if is_deep_thinking or (self.enable_thinking and thinking_upper and thinking_upper != "MINIMAL"):
+            config_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level=thinking_upper)
+
+        if self.proactive_video:
+            config_kwargs["proactivity"] = types.ProactivityConfig(proactive_video=True)
 
         config = types.LiveConnectConfig(**config_kwargs)
         
@@ -221,13 +229,15 @@ class GeminiLive:
                                     else:
                                         result = f"Error: Tool '{func_name}' not registered"
 
+                                    # LOW/MEDIUM/HIGH background reasoning mode does not allow scheduling hints
+                                    effective_scheduling = scheduling if (scheduling and not is_deep_thinking) else None
                                     resp_kwargs = {
                                         "name": func_name,
                                         "id": fc.id,
                                         "response": result if isinstance(result, dict) else {"result": result}
                                     }
-                                    if scheduling:
-                                        resp_kwargs["scheduling"] = scheduling
+                                    if effective_scheduling:
+                                        resp_kwargs["scheduling"] = effective_scheduling
 
                                     resp = types.FunctionResponse(**resp_kwargs)
                                     await event_queue.put({
@@ -235,7 +245,7 @@ class GeminiLive:
                                         "name": func_name,
                                         "args": args,
                                         "result": result,
-                                        "scheduling": scheduling
+                                        "scheduling": effective_scheduling
                                     })
                                     return resp
 

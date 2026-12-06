@@ -15,14 +15,16 @@ This project evolved from [`gemini-live-ephemeral-tokens-websocket`](../gemini-l
 
 ## Features
 
-- **Direct Browser-to-API WebSocket Connection**: Low-latency, real-time bidirectional audio/video/text streaming directly from the browser to Gemini Live API (`BidiGenerateContent`).
+- **Direct Browser-to-API WebSocket Connection**: Low-latency, real-time bidirectional audio/video/text streaming directly from the browser to Gemini Live API (`v1beta` `BidiGenerateContent`).
 - **Zero Backend SDK Dependency**: Python backend requires no Google GenAI SDK or environment variables, functioning purely as a static web host (`aiohttp`).
 - **UI API Key Authentication**: Easily enter and test Gemini API Keys directly in the web UI.
-- **Multimodal Support**: Audio input/output, camera video streaming, and screen sharing.
+- **Multimodal Support**: Audio input/output, camera video streaming, screen sharing, and optional **Proactive Video** (`proactivity: { proactiveVideo: true }`).
 - **Rich Configuration Options**:
-  - Expanded Voice Choices: `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede`, `Zephyr`, `Leda`, `Orus`.
+  - Default model `gemini-4-live` with **Thinking Level** (`MINIMAL`, `LOW`, `MEDIUM`, `HIGH`).
+  - Voice choices: `Fola` (default), `Puck`, `Charon`, `Kore`, `Fenrir`, `Aoede`, `Zephyr`, `Leda`, `Orus` (and any of the 2,000+ `prebuilt` voices on `gemini-4-live`).
   - System instructions, temperature, activity detection, and sensitivity controls.
-- **Tools & Grounding**: Supports custom frontend tools (Alert box, CSS style injector) and Google Search grounding.
+- **Tools & Grounding**: Supports `NON_BLOCKING` async custom frontend tools (`show_alert`, `add_css_style`, `get_order`, `draw_svg`) and Google Search grounding.
+- **Mid-session Updates**: Raw WebSocket sessions support `BidiGenerateContentContextUpdate` to update `systemInstruction` or `tools` without reconnecting (invalidates the session prefix cache).
 
 ## Quick Start
 

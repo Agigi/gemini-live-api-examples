@@ -20,7 +20,7 @@ RECEIVE_SAMPLE_RATE = 24000
 CHUNK_SIZE = 1024
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-MODEL = "gemini-3.8-live"
+MODEL = "gemini-4-live"
 
 # WebSocket endpoint using standard API Key
 WS_URL = f"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={GEMINI_API_KEY}"
@@ -136,8 +136,8 @@ async def receive_from_gemini(ws):
         if interaction_status:
             if interaction_status == "IN_PROGRESS":
                 print("\n\033[93m⚡ [Model Reasoning: IN_PROGRESS]\033[0m", flush=True)
-            elif interaction_status == "REQUIRES_ACTION":
-                print("\n\033[92m✅ [Model Status: REQUIRES_ACTION (Ready)]\033[0m", flush=True)
+            elif interaction_status in ("IDLE", "REQUIRES_ACTION"):
+                print(f"\n\033[92m✅ [Model Status: {interaction_status} (Ready)]\033[0m", flush=True)
 
         # 6. Handle interruption
         if server_content.get("interrupted"):

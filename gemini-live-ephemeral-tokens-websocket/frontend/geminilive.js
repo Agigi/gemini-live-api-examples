@@ -104,12 +104,10 @@ function parseResponseMessages(data) {
       });
     }
 
-    // Interaction status
+    // Interaction status (always on serverContent, never top-level)
     const interactionStatus =
       serverContent?.interactionStatus ||
-      serverContent?.interaction_status ||
-      data?.interactionStatus ||
-      data?.interaction_status;
+      serverContent?.interaction_status;
 
     if (interactionStatus) {
       console.log("🔄 INTERACTION STATUS response", interactionStatus);
@@ -169,7 +167,7 @@ class FunctionCallDefinition {
     this.description = description;
     this.parameters = parameters;
     this.requiredParameters = requiredParameters;
-    this.behavior = behavior; // "NON_BLOCKING" | null
+    this.behavior = behavior; // "NON_BLOCKING" | "BLOCKING" | null
   }
 
   functionToCall(parameters) {
@@ -203,17 +201,17 @@ class FunctionCallDefinition {
  * Main Gemini Live API client
  */
 class GeminiLiveAPI {
-  constructor(token, model = "gemini-3.8-live") {
+  constructor(token, model = "gemini-4-live") {
     this.token = token;
-    this.model = model || "gemini-3.8-live";
+    this.model = model || "gemini-4-live";
     this.modelUri = `models/${this.model}`;
 
     this.responseModalities = ["AUDIO"];
     this.systemInstructions = "";
     this.googleGrounding = false;
-    this.voiceName = "Puck"; // Default voice
-    this.enableThinking = false; // By default thinking is off
-    this.thinkingLevel = null;
+    this.voiceName = "Fola"; // Default voice
+    this.proactiveVideo = false; // Opt-in proactive video responses
+    this.thinkingLevel = "MINIMAL"; // MINIMAL (fast default) | LOW | MEDIUM | HIGH
     this.temperature = 1.0; // Default temperature
     this.inputAudioTranscription = false;
     this.outputAudioTranscription = false;
@@ -384,10 +382,18 @@ class GeminiLiveAPI {
   getFunctionDefinitions() {
     console.log("🛠️ getFunctionDefinitions called");
     const tools = [];
+    const isDeepThinking = ["LOW", "MEDIUM", "HIGH"].includes(
+      (this.thinkingLevel || "").toUpperCase()
+    );
 
     for (let index = 0; index < this.functions.length; index++) {
       const func = this.functions[index];
-      tools.push(func.getDefinition());
+      const def = func.getDefinition();
+      if (isDeepThinking) {
+        // LOW/MEDIUM/HIGH background reasoning requires NON_BLOCKING on all tools
+        def.behavior = "NON_BLOCKING";
+      }
+      tools.push(def);
     }
     return tools;
   }
@@ -408,12 +414,13 @@ class GeminiLiveAPI {
               },
             },
           },
-          // thinkingConfig is omitted by default; included only if enableThinking is toggled on
-          ...(this.enableThinking && this.thinkingLevel && {
-            thinkingConfig: {
-              thinkingLevel: this.thinkingLevel.toUpperCase(),
-            },
-          }),
+          // thinkingConfig is omitted in default/MINIMAL fast mode; set LOW/MEDIUM/HIGH for background reasoning
+          ...(this.thinkingLevel &&
+            this.thinkingLevel.toUpperCase() !== "MINIMAL" && {
+              thinkingConfig: {
+                thinkingLevel: this.thinkingLevel.toUpperCase(),
+              },
+            }),
         },
         systemInstruction: { parts: [{ text: this.systemInstructions }] },
         tools: [{ functionDeclarations: tools }],
@@ -428,7 +435,7 @@ class GeminiLiveAPI {
             startOfSpeechSensitivity: this.automaticActivityDetection.start_of_speech_sensitivity,
           },
           activityHandling: this.activityHandling,
-          turnCoverage: "TURN_INCLUDES_ONLY_ACTIVITY",
+          turnCoverage: "TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO",
         },
       },
     };
@@ -450,6 +457,10 @@ class GeminiLiveAPI {
     }
 
 
+
+    if (this.proactiveVideo) {
+      sessionSetupMessage.setup.proactivity = { proactiveVideo: true };
+    }
 
     // Store the setup message for later access
     this.lastSetupMessage = sessionSetupMessage;

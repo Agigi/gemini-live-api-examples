@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 # Configuration
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-MODEL = os.getenv("MODEL", "gemini-3.8-live")
+MODEL = os.getenv("MODEL", "gemini-4-live")
 
 # Twilio config (optional — only needed for phone call integration)
 TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID")
@@ -123,7 +123,8 @@ SERVER_TOOL_MAPPING = {
 
 
 ENABLE_THINKING = os.getenv("ENABLE_THINKING", "false").lower() in ("true", "1")
-THINKING_LEVEL = os.getenv("THINKING_LEVEL", "minimal")
+THINKING_LEVEL = os.getenv("THINKING_LEVEL", "MINIMAL")
+PROACTIVE_VIDEO = os.getenv("PROACTIVE_VIDEO", "false").lower() in ("true", "1")
 
 
 @app.websocket("/ws")
@@ -153,6 +154,7 @@ async def websocket_endpoint(websocket: WebSocket):
         tool_mapping=SERVER_TOOL_MAPPING,
         enable_thinking=ENABLE_THINKING,
         thinking_level=THINKING_LEVEL,
+        proactive_video=PROACTIVE_VIDEO,
     )
 
     async def receive_from_client():

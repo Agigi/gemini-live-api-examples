@@ -2,7 +2,7 @@ import asyncio
 from google import genai
 import pyaudio
 
-client = genai.Client()
+client = genai.Client(http_options={"api_version": "v1beta"})
 
 # --- pyaudio config ---
 FORMAT = pyaudio.paInt16
@@ -14,7 +14,7 @@ CHUNK_SIZE = 1024
 pya = pyaudio.PyAudio()
 
 # --- Live API config ---
-MODEL = "gemini-3.8-live"
+MODEL = "gemini-4-live"
 CONFIG = {
     "response_modalities": ["AUDIO"],
     "system_instruction": "You are a helpful and friendly AI assistant.",
@@ -63,7 +63,7 @@ async def receive_audio(session):
                 for part in sc.model_turn.parts:
                     if part.inline_data and isinstance(part.inline_data.data, bytes):
                         audio_queue_output.put_nowait(part.inline_data.data)
-            if sc.output_transcription:
+            if sc.output_transcription and sc.output_transcription.text:
                 if last_was_input:
                     print()
                     last_was_input = False
@@ -71,7 +71,7 @@ async def receive_audio(session):
                 print(t, end="", flush=True)
                 if t.rstrip()[-1:] in '.!?':
                     print()
-            if sc.input_transcription:
+            if sc.input_transcription and sc.input_transcription.text:
                 if not last_was_input:
                     print()
                     last_was_input = True
@@ -84,8 +84,8 @@ async def receive_audio(session):
                 status_str = sc.interaction_status.name if hasattr(sc.interaction_status, "name") else str(sc.interaction_status)
                 if status_str == "IN_PROGRESS":
                     print("\n\033[93m⚡ [Model Reasoning: IN_PROGRESS]\033[0m", flush=True)
-                elif status_str == "REQUIRES_ACTION":
-                    print("\n\033[92m✅ [Model Status: REQUIRES_ACTION (Ready)]\033[0m", flush=True)
+                elif status_str in ("IDLE", "REQUIRES_ACTION"):
+                    print(f"\n\033[92m✅ [Model Status: {status_str} (Ready)]\033[0m", flush=True)
 
         # Empty the queue on interruption to stop playback
         while not audio_queue_output.empty():

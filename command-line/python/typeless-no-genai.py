@@ -23,7 +23,7 @@ CHANNELS = 1
 SEND_SAMPLE_RATE = 16000
 CHUNK_SIZE = 1024
 
-MODEL = "gemini-3.8-live"
+MODEL = "gemini-4-live"
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 
 audio_queue_mic = asyncio.Queue(maxsize=10)
@@ -153,9 +153,9 @@ async def receive_from_gemini(ws, show_raw_asr: bool = True):
                 if interaction_status == "IN_PROGRESS":
                     reset_line()
                     print("\n\033[90m⚡ [Thinking... IN_PROGRESS]\033[0m", flush=True)
-                elif interaction_status == "REQUIRES_ACTION":
+                elif interaction_status in ("IDLE", "REQUIRES_ACTION"):
                     reset_line()
-                    print("\n\033[92m✅ [Ready REQUIRES_ACTION]\033[0m", flush=True)
+                    print(f"\n\033[92m✅ [Ready {interaction_status}]\033[0m", flush=True)
 
         # 3. Function Call Mechanism (If Gemini invokes submit_transcript tool)
         if incoming_calls:

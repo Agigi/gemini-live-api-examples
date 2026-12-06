@@ -97,7 +97,7 @@
 
           <div>
             <label for="model">Model ID:</label><br />
-            <input type="text" id="model" value="gemini-3.8-live" placeholder="Enter model ID" />
+            <input type="text" id="model" value="gemini-4-live" placeholder="Enter model ID" />
           </div>
         </details>
 
@@ -114,7 +114,8 @@ You are a helpful assistant. Be concise and friendly.</textarea>
           <div>
             <label for="voiceSelect">Voice:</label><br />
             <select id="voiceSelect">
-              <option value="Puck">Puck (Default)</option>
+              <option value="Fola" selected>Fola (Default)</option>
+              <option value="Puck">Puck</option>
               <option value="Charon">Charon</option>
               <option value="Kore">Kore</option>
               <option value="Fenrir">Fenrir</option>
@@ -125,19 +126,19 @@ You are a helpful assistant. Be concise and friendly.</textarea>
             </select>
           </div>
 
-          <div>
-            <input type="checkbox" id="enableThinking" />
-            <label for="enableThinking">Thinking <span style="font-size: 12px; color: #666;">(Supported on thinking models)</span></label>
+          <div id="thinkingLevelGroup">
+            <label for="thinkingLevelSelect">Thinking Level <span style="font-size: 12px; color: #666;">(LOW/MEDIUM/HIGH enables background reasoning)</span>:</label><br />
+            <select id="thinkingLevelSelect">
+              <option value="MINIMAL" selected>Default / MINIMAL (Fast)</option>
+              <option value="LOW">LOW</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="HIGH">HIGH</option>
+            </select>
           </div>
 
-          <div id="thinkingLevelGroup" style="display: none; margin-left: 20px; margin-top: 5px;">
-            <label for="thinkingLevelSelect">Thinking Level:</label><br />
-            <select id="thinkingLevelSelect">
-              <option value="minimal" selected>Minimal (Default)</option>
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </select>
+          <div>
+            <input type="checkbox" id="enableProactiveVideo" />
+            <label for="enableProactiveVideo">Proactive Video <span style="font-size: 12px; color: #666;">(Respond proactively to camera/screen frames)</span></label>
           </div>
 
           <div>

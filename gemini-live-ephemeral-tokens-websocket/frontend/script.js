@@ -28,9 +28,8 @@ function initDOM() {
     "enableGetOrderTool",
     "enableDrawSvgTool",
     "voiceSelect",
-    "enableThinking",
-    "thinkingLevelGroup",
     "thinkingLevelSelect",
+    "enableProactiveVideo",
     "temperature",
     "temperatureValue",
     "disableActivityDetection",
@@ -139,7 +138,7 @@ async function connect() {
       throw new Error(`Failed to fetch token: ${response.statusText}`);
     }
     const { token } = await response.json();
-    const model = elements.model.value.trim() || "gemini-3.8-live";
+    const model = elements.model.value.trim() || "gemini-4-live";
 
     updateStatus("connectionStatus", "Connecting...");
 
@@ -155,10 +154,10 @@ async function connect() {
     state.client.googleGrounding = elements.enableGrounding.checked;
     state.client.responseModalities = ["AUDIO"];
     state.client.voiceName = elements.voiceSelect.value;
-    state.client.enableThinking = elements.enableThinking ? elements.enableThinking.checked : false;
-    state.client.thinkingLevel = state.client.enableThinking
-      ? (elements.thinkingLevelSelect?.value || "minimal")
-      : null;
+    state.client.thinkingLevel = elements.thinkingLevelSelect?.value || "MINIMAL";
+    state.client.proactiveVideo = elements.enableProactiveVideo
+      ? elements.enableProactiveVideo.checked
+      : false;
     state.client.temperature = parseFloat(elements.temperature.value);
 
     // Set automatic activity detection configuration
@@ -338,9 +337,13 @@ function handleMessage(message) {
           // Visualize tool call in chat
           addMessage(`${functionName}(${formatToolPayload(parameters)})`, "tool-call");
 
-          // Check if this tool is declared as NON_BLOCKING
+          // In LOW/MEDIUM/HIGH background reasoning mode, all tools are NON_BLOCKING
+          // and function response scheduling must not be set.
+          const isDeepThinking = ["LOW", "MEDIUM", "HIGH"].includes(
+            (state.client.thinkingLevel || "").toUpperCase()
+          );
           const toolDef = state.client.functionsMap[functionName];
-          const isNonBlocking = toolDef && toolDef.behavior === "NON_BLOCKING";
+          const isNonBlocking = isDeepThinking || !toolDef || toolDef.behavior !== "BLOCKING";
 
           try {
             const result = await state.client.callFunction(functionName, parameters);
@@ -349,10 +352,10 @@ function handleMessage(message) {
             // Visualize tool response in chat
             addMessage(`${functionName} ➔ ${formatToolPayload(result ?? "ok")}`, "tool-response");
 
-            // NON_BLOCKING tools require a scheduling hint so the model knows
-            // how to handle the async result: INTERRUPT | WHEN_IDLE | SILENT
-            if (isNonBlocking) {
-              response.scheduling = toolDef.scheduling || "INTERRUPT";
+            // In default/MINIMAL mode, NON_BLOCKING tools support scheduling hints:
+            // INTERRUPT | WHEN_IDLE | SILENT
+            if (isNonBlocking && !isDeepThinking) {
+              response.scheduling = toolDef?.scheduling || "INTERRUPT";
             }
             return { id: functionCallId, name: functionName, response };
           } catch (err) {
@@ -362,8 +365,8 @@ function handleMessage(message) {
             // Visualize tool error response in chat
             addMessage(`${functionName} ➔ Error: ${err.message}`, "tool-response");
 
-            if (isNonBlocking) {
-              response.scheduling = toolDef.scheduling || "INTERRUPT";
+            if (isNonBlocking && !isDeepThinking) {
+              response.scheduling = toolDef?.scheduling || "INTERRUPT";
             }
             return { id: functionCallId, name: functionName, response };
           }
@@ -604,14 +607,6 @@ function initEventListeners() {
   elements.injectBtn.addEventListener("click", injectClientContent);
   elements.volume.addEventListener("input", updateVolume);
   elements.temperature.addEventListener("input", updateTemperature);
-
-  if (elements.enableThinking && elements.thinkingLevelGroup) {
-    elements.enableThinking.addEventListener("change", () => {
-      elements.thinkingLevelGroup.style.display = elements.enableThinking.checked
-        ? "block"
-        : "none";
-    });
-  }
 
   elements.chatInput.addEventListener("keypress", (e) => {
     if (e.key === "Enter") sendMessage();
