@@ -209,9 +209,6 @@
 
     /* Main Composer Card */
     .composer-card {
-      height: 380px;
-      min-height: 220px;
-      max-height: calc(100dvh - 110px);
       display: flex;
       flex-direction: column;
       background-color: var(--bg-card);
@@ -229,17 +226,16 @@
     }
 
     .editor-wrap {
-      flex: 1;
-      min-height: 0;
       display: flex;
-      padding: 18px 20px 8px;
+      padding: 18px 16px 8px 20px;
       background-color: var(--bg-input-area);
     }
 
     .prompt-textarea {
       width: 100%;
-      height: 100%;
-      resize: none;
+      height: 292px;
+      min-height: 120px;
+      resize: vertical;
       border: none;
       outline: none;
       background: transparent;
@@ -715,6 +711,7 @@
       // =========================================================================
       const STORAGE_API_KEY = "typeless_no_genai_gemini_api_key";
       const STORAGE_DRAFT_TEXT = "typeless_no_genai_draft_text";
+      const STORAGE_EDITOR_HEIGHT = "typeless_no_genai_editor_height";
 
       // =========================================================================
       // Constants & SVG Icons
@@ -1646,10 +1643,27 @@
       const statusText = document.getElementById("statusText");
       const partialTranscriptEl = document.getElementById("partialTranscript");
 
-      // Load persisted API Key and Draft
+      // Load persisted API Key, Draft, and Editor Height
       apiKeyInput.value = readStorage(STORAGE_API_KEY);
       const initialDraft = readStorage(STORAGE_DRAFT_TEXT);
       promptInput.value = initialDraft;
+
+      const savedEditorHeight = parseInt(readStorage(STORAGE_EDITOR_HEIGHT), 10);
+      if (Number.isFinite(savedEditorHeight) && savedEditorHeight >= 120) {
+        promptInput.style.height = `${savedEditorHeight}px`;
+      }
+
+      if (typeof ResizeObserver !== "undefined") {
+        const resizeObserver = new ResizeObserver(() => {
+          if (promptInput.style.height) {
+            const h = Math.round(promptInput.getBoundingClientRect().height);
+            if (h >= 120) {
+              writeStorage(STORAGE_EDITOR_HEIGHT, String(h));
+            }
+          }
+        });
+        resizeObserver.observe(promptInput);
+      }
 
       const undoHistory = new ChatDraftUndoHistory(initialDraft);
 
