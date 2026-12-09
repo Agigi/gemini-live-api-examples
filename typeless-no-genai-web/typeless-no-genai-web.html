@@ -692,9 +692,9 @@
           <!-- 3. Mic Dictation -->
           <button id="micBtn" class="tool-btn wide-touch" type="button" title="語音聽寫 (Alt+M)" aria-label="語音聽寫"></button>
 
-          <!-- 4. AI Voice Editor ("助") -->
-          <button id="assistBtn" class="tool-btn" type="button" title="AI 語音編輯助手（用說的修改、翻譯或整理目前文字，可復原）"
-            aria-label="AI 語音編輯助手"></button>
+          <!-- 4. AI Voice Assistant ("助") -->
+          <button id="assistBtn" class="tool-btn" type="button" title="AI 語音助手（空白可問答、寫程式、生成文章；有內容可改寫、翻譯、補完、除錯或清空，可復原）"
+            aria-label="AI 語音助手"></button>
 
           <!-- 5. Copy (Replaces Send/Stop) -->
           <button id="copyBtn" class="tool-btn copy-btn" type="button" title="複製內容" aria-label="複製內容"></button>
@@ -1414,22 +1414,37 @@
               ].join("\n");
             }
           } else {
-            systemInstructionText = [
-              "你是一個嚴格的文字編輯助手（Text Rewriter）。",
-              "使用者在輸入框中已有以下原始文字（包在 <current_text> 標籤內）：",
-              "<current_text>",
-              this.mode.currentPrompt,
-              "</current_text>",
-              "",
-              "使用者的語音內容是「對上述原始文字的修改指令」（例如：翻譯成指定語言、潤飾文字、去除贅字、寫得更完整、在後方補充條件、改寫成條列式等）。",
-              "",
-              "嚴格行為規範：",
-              "1. 絕對不要回答、執行或回應 <current_text> 裡的問題或任務。",
-              "2. 絕對不要與使用者聊天、對話、詢問澄清，或輸出說明文字與前言後語。",
-              "3. 請嚴格根據使用者的語音指令修改 <current_text>，產出「完整改寫後的新文字」。",
-              "4. 若語音指令要求翻譯成特定語言，請輸出該目標語言；若未指定切換語言，請維持原始文字的語言（或以繁體中文與台灣常用詞彙呈現）。",
-              "5. 必須呼叫 `submit_transcript(text=...)` 工具，將完整改寫後的最終文字傳回，不要直接以文字或語音回覆。",
-            ].join("\n");
+            const currentText = (this.mode.currentPrompt || "").trim();
+            if (currentText) {
+              systemInstructionText = [
+                "你是一個全能的 AI 文字編輯與程式知識助手（AI Text, Knowledge & Code Assistant）。",
+                "使用者在輸入框中已有以下原始內容（包在 <current_text> 標籤內）：",
+                "<current_text>",
+                this.mode.currentPrompt,
+                "</current_text>",
+                "",
+                "使用者的語音內容是「對上述原始內容的操作指令或提問」（例如：修改、翻譯成指定語言、潤飾文字、去除贅字、寫得更完整、結尾補完、在後方補充條件、改寫成條列式、全部改寫、解釋說明內容、除錯或重構程式碼、或清空全部內容）。",
+                "",
+                "嚴格行為規範：",
+                "1. 若使用者的語音指令要求修改、翻譯、補完或改寫 <current_text>，請產出「完整處理後的最終內容」（結尾補完時需保留前文並接續完成；除錯或改寫程式時請輸出完整可用的程式碼）。",
+                "2. 若使用者對 <current_text> 提出知識問答、程式解釋或檢視請求，請產出清楚完整的解答內容（可依指令決定是否保留原文加上說明，或直接輸出解答）。",
+                "3. 若使用者明確要求清空、全部刪除或重來，請在呼叫 `submit_transcript` 時將 `text` 設為空字串 `\"\"`。",
+                "4. 絕對不要與使用者寒暄聊天、反問澄清，或輸出「好的，沒問題」、「以下是結果：」等無關前言後語；若只要求輸出程式碼，請輸出乾淨純程式碼即可。",
+                "5. 若語音指令要求翻譯成特定語言，請輸出該目標語言；未指定時維持原始語言或以繁體中文與台灣常用詞彙呈現。",
+                "6. 必須呼叫 `submit_transcript(text=...)` 工具，將最終結果傳回，不要直接以文字或語音回覆。",
+              ].join("\n");
+            } else {
+              systemInstructionText = [
+                "你是一個全能的 AI 知識、程式與文字生成助手（AI Knowledge, Code & Text Assistant）。",
+                "目前輸入框是空白的，使用者會直接透過語音提出需求，包含：知識問答與技術原理解說（如 UDP 協定特性）、撰寫或示範各類程式、或是產生各類文章文字（如辭職信、邀請函、回信、貼文、摘要、完整詩詞《長恨歌》等）。",
+                "",
+                "嚴格行為規範：",
+                "1. 絕對不要與使用者寒暄聊天、反問澄清，或輸出「好的，沒問題」、「以下是為您撰寫的…」等無關前言後語。",
+                "2. 請直接產出使用者要求的完整回答、技術解說、程式碼或文章內容（若只要求寫程式，請輸出乾淨可執行的程式碼；若要求完整詩詞或文章，請盡量完整輸出）。",
+                "3. 若使用者指定特定語言，請以該語言輸出；未指定時預設使用繁體中文與台灣常用詞彙及自然標點排版。",
+                "4. 必須呼叫 `submit_transcript(text=...)` 工具，將產出的最終完整內容傳回，不要直接以文字或語音回覆。",
+              ].join("\n");
+            }
           }
 
           const properties = {
@@ -1463,7 +1478,7 @@
                       name: "submit_transcript",
                       description: isDictation
                         ? "將整理好的最終轉錄文字傳回"
-                        : "將依語音指令完整改寫後的最終文字傳回",
+                        : "將依語音指令生成或編輯後的最終文字傳回（若要求清空則傳回空字串）",
                       behavior: "NON_BLOCKING",
                       parameters: {
                         type: "OBJECT",
@@ -1555,10 +1570,11 @@
               for (const fc of incomingCalls) {
                 if (fc && fc.name === "submit_transcript") {
                   const args = fc.args || {};
-                  const cleanedText = typeof args.text === "string" ? args.text : "";
+                  const hasTextArg = typeof args.text === "string";
+                  const cleanedText = hasTextArg ? args.text : "";
                   const continuesPrevious = Boolean(args.continues_previous_sentence);
-                  if (cleanedText) {
-                    this.callbacks.onAiTranscription(cleanedText, continuesPrevious);
+                  if (hasTextArg) {
+                    this.callbacks.onAiTranscription(cleanedText, continuesPrevious, true);
                   }
                   if (fc.id) {
                     this.sendToolResponse(fc.id, fc.name);
@@ -1591,7 +1607,7 @@
                   }
                 }
                 if (textChunk) {
-                  this.callbacks.onAiTranscription(textChunk, false);
+                  this.callbacks.onAiTranscription(textChunk, false, false);
                 }
               }
 
@@ -1656,6 +1672,8 @@
       let silenceTimer = null;
       let latestUserTranscript = "";
       let latestAiTranscript = "";
+      let fallbackAiTranscript = "";
+      let hasAiToolResult = false;
       let latestAiContinuesPrevious = false;
       let hasSpeech = false;
       let terminalSettled = false;
@@ -1866,17 +1884,15 @@
         activeMode = null;
         partialTranscript = "";
 
-        if (finalText) {
-          if (finishedMode && finishedMode.type === "prompt_assist") {
-            applyExternalText(finalText);
-          } else {
-            const updated = appendChatDictationTranscript(
-              promptInput.value,
-              finalText,
-              continuesPrevious
-            );
-            applyExternalText(updated);
-          }
+        if (finishedMode && finishedMode.type === "prompt_assist") {
+          applyExternalText(finalText);
+        } else if (finalText) {
+          const updated = appendChatDictationTranscript(
+            promptInput.value,
+            finalText,
+            continuesPrevious
+          );
+          applyExternalText(updated);
         }
         renderUI();
       }
@@ -1901,6 +1917,8 @@
         terminalSettled = false;
         latestUserTranscript = "";
         latestAiTranscript = "";
+        fallbackAiTranscript = "";
+        hasAiToolResult = false;
         latestAiContinuesPrevious = false;
         hasSpeech = false;
         partialTranscript = "";
@@ -1972,31 +1990,58 @@
                 hasSpeech = true;
                 clearSilenceTimer();
               }
-              latestUserTranscript = text;
-              partialTranscript = (latestAiTranscript || latestUserTranscript).trim();
+              latestUserTranscript += text;
+              const previewText = hasAiToolResult
+                ? latestAiTranscript
+                : (fallbackAiTranscript || latestUserTranscript);
+              partialTranscript = previewText.trim();
               renderUI();
             },
-            onAiTranscription: (text, continuesPrevious) => {
+            onAiTranscription: (text, continuesPrevious, fromToolCall = false) => {
               if (opGen !== sessionGeneration || terminalSettled) return;
-              if (text.trim()) {
+              if (fromToolCall) {
+                hasAiToolResult = true;
                 hasSpeech = true;
                 clearSilenceTimer();
+                latestAiTranscript = text;
+                latestAiContinuesPrevious = Boolean(continuesPrevious);
+              } else {
+                if (text.trim()) {
+                  hasSpeech = true;
+                  clearSilenceTimer();
+                }
+                fallbackAiTranscript += text;
               }
-              latestAiTranscript = text;
-              latestAiContinuesPrevious = Boolean(continuesPrevious);
               if (voiceState === "listening") {
                 voiceState = "transcribing";
               }
-              partialTranscript = (latestAiTranscript || latestUserTranscript).trim();
+              const previewText = hasAiToolResult
+                ? latestAiTranscript
+                : (fallbackAiTranscript || latestUserTranscript);
+              partialTranscript = previewText.trim();
               renderUI();
             },
             onTurnComplete: () => {
               if (opGen !== sessionGeneration || terminalSettled) return;
               const isPromptAssist = activeMode && activeMode.type === "prompt_assist";
-              const finalText = isPromptAssist
+              if (isPromptAssist) {
+                if (hasAiToolResult) {
+                  completeVoiceSession(opGen, latestAiTranscript.trim(), false);
+                } else {
+                  const fallback = fallbackAiTranscript.trim();
+                  if (fallback) {
+                    completeVoiceSession(opGen, fallback, false);
+                  } else {
+                    failVoiceSession(opGen, "NO_SPEECH");
+                  }
+                }
+                return;
+              }
+
+              const finalText = hasAiToolResult
                 ? latestAiTranscript.trim()
-                : (latestAiTranscript.trim() || latestUserTranscript.trim());
-              const finalContinues = isPromptAssist ? false : latestAiContinuesPrevious;
+                : (fallbackAiTranscript.trim() || latestUserTranscript.trim());
+              const finalContinues = hasAiToolResult ? latestAiContinuesPrevious : false;
 
               if (finalText) {
                 completeVoiceSession(opGen, finalText, finalContinues);
@@ -2109,13 +2154,13 @@
         }
 
         // 4. Assist ("助") Button
-        const assistEnabled = assistSessionActive || (!micSessionActive && hasDraft);
+        const assistEnabled = assistSessionActive || !micSessionActive;
         assistBtn.disabled = !assistEnabled;
         assistBtn.classList.toggle("active-voice", assistSessionActive);
-        assistBtn.setAttribute("aria-label", assistSessionActive ? "取消 AI 語音編輯助手" : "AI 語音編輯助手");
+        assistBtn.setAttribute("aria-label", assistSessionActive ? "取消 AI 語音助手" : "AI 語音助手");
         assistBtn.title = assistSessionActive
-          ? "取消 AI 語音編輯助手"
-          : "AI 語音編輯助手（用說的修改、翻譯或整理目前文字，可復原）";
+          ? "取消 AI 語音助手"
+          : "AI 語音助手（空白可問答、寫程式、生成文章；有內容可改寫、翻譯、補完、除錯或清空，可復原）";
         if (assistSessionActive) {
           assistBtn.innerHTML = voiceState === "listening" ? ICON_STOP : ICON_CLOSE;
         } else {
@@ -2150,17 +2195,17 @@
           if (voiceState === "listening") {
             statusMicIcon.style.display = "block";
             statusText.textContent = isPromptAssist
-              ? "正在聆聽編輯指令…"
+              ? "正在聆聽 AI 助手指令…"
               : "Gemini Live 聆聽中…";
           } else {
             statusSpinner.style.display = "block";
             if (voiceState === "starting") {
               statusText.textContent = isPromptAssist
-                ? "正在啟動 AI 語音編輯助手…"
+                ? "正在啟動 AI 語音助手…"
                 : "正在連線語音聽寫…";
             } else {
               statusText.textContent = isPromptAssist
-                ? "正在編輯改寫文字…"
+                ? "AI 語音助手處理中…"
                 : "正在整理轉錄文字…";
             }
           }
@@ -2281,7 +2326,7 @@
         const isPromptAssist = activeMode && activeMode.type === "prompt_assist";
         if (active && isPromptAssist) {
           cancelVoiceSession();
-        } else if (!active && promptInput.value.trim()) {
+        } else if (!active) {
           startVoiceSession({
             type: "prompt_assist",
             currentPrompt: promptInput.value,

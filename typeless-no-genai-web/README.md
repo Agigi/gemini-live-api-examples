@@ -1,4 +1,4 @@
-# Typeless Web — Single-File Voice Dictation & AI Text Editor (No GenAI SDK)
+# Typeless Web — Single-File Voice Dictation & AI Assistant (No GenAI SDK)
 
 A zero-dependency, self-contained HTML web application (`typeless-no-genai-web.html`) powered by the **Gemini Live API** (`models/gemini-4-live`) over raw WebSockets—without any backend server or `google-genai` SDK.
 
@@ -11,8 +11,8 @@ Designed for long-form voice dictation and text polishing in the browser, it wor
 - **Typeless Voice Dictation (`Alt+M` / Mic button)**:
   - Streams 16kHz mono PCM audio to `BidiGenerateContent` (`v1beta`) using `submit_transcript` non-blocking function calling.
   - Transcribes spoken audio into clean, punctuated Traditional Chinese with filler words removed, and smartly joins continuations (`continues_previous_sentence`) onto the end of existing text.
-- **AI Voice Text Editor (`助` button)**:
-  - Sends the current draft as `<current_text>` and applies spoken editing instructions (e.g., translating, polishing, expanding, or reformatting into bullet points) to replace the draft.
+- **AI Voice Assistant (`助` button)**:
+  - Works both when the editor is empty (pure knowledge Q&A, code generation, or drafting letters, articles, and poems) and when text already exists (modifying, translating, polishing, completing endings, explaining/debugging code, rewriting, or clearing via `submit_transcript(text="")`).
 - **50-Step Undo / Redo History**: Coalesced typing history (`Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`) with IME composition awareness and cursor restoration.
 - **Copy & Cut Actions**: One-click **Copy** (keeps text) and **Cut** (copies then clears, undoable via `Ctrl+Z`), with built-in Toastr-style notifications for status and errors.
 
