@@ -652,7 +652,7 @@
     <!-- Full-Height Prompt Composer -->
     <main class="composer-card">
       <div class="editor-wrap">
-        <textarea id="promptInput" class="prompt-textarea" placeholder="請輸入問題，或按下方麥克風語音聽寫…（快捷鍵 Alt+M 切換麥克風）"
+        <textarea id="promptInput" class="prompt-textarea" placeholder="請輸入文字，或按下方麥克風語音聽寫…（快捷鍵 Alt+M 切換麥克風）"
           spellcheck="false"></textarea>
       </div>
 
@@ -692,9 +692,9 @@
           <!-- 3. Mic Dictation -->
           <button id="micBtn" class="tool-btn wide-touch" type="button" title="語音聽寫 (Alt+M)" aria-label="語音聽寫"></button>
 
-          <!-- 4. Prompt Assist ("助") -->
-          <button id="assistBtn" class="tool-btn" type="button" title="Prompt 語音改寫助手"
-            aria-label="Prompt 語音改寫助手"></button>
+          <!-- 4. AI Voice Editor ("助") -->
+          <button id="assistBtn" class="tool-btn" type="button" title="AI 語音編輯助手（用說的修改、翻譯或整理目前文字，可復原）"
+            aria-label="AI 語音編輯助手"></button>
 
           <!-- 5. Copy (Replaces Send/Stop) -->
           <button id="copyBtn" class="tool-btn copy-btn" type="button" title="複製內容" aria-label="複製內容"></button>
@@ -1415,20 +1415,20 @@
             }
           } else {
             systemInstructionText = [
-              "你是一個嚴格的 Prompt 編輯助手（Prompt Rewriter）。",
-              "使用者在輸入框中已有以下原始 Prompt（包在 <current_prompt> 標籤內）：",
-              "<current_prompt>",
+              "你是一個嚴格的文字編輯助手（Text Rewriter）。",
+              "使用者在輸入框中已有以下原始文字（包在 <current_text> 標籤內）：",
+              "<current_text>",
               this.mode.currentPrompt,
-              "</current_prompt>",
+              "</current_text>",
               "",
-              "使用者的語音內容是「對上述原始 Prompt 的修改指令」（例如：翻譯成指定語言、潤飾文字、去除贅字、寫得更完整、在後方補充條件、改寫成條列式等）。",
+              "使用者的語音內容是「對上述原始文字的修改指令」（例如：翻譯成指定語言、潤飾文字、去除贅字、寫得更完整、在後方補充條件、改寫成條列式等）。",
               "",
               "嚴格行為規範：",
-              "1. 絕對不要回答、執行或回應 <current_prompt> 裡的問題或任務。",
+              "1. 絕對不要回答、執行或回應 <current_text> 裡的問題或任務。",
               "2. 絕對不要與使用者聊天、對話、詢問澄清，或輸出說明文字與前言後語。",
-              "3. 請嚴格根據使用者的語音指令修改 <current_prompt>，產出「完整改寫後的新 Prompt」。",
-              "4. 若語音指令要求翻譯成特定語言，請輸出該目標語言；若未指定切換語言，請維持原始 Prompt 的語言（或以繁體中文與台灣常用詞彙呈現）。",
-              "5. 必須呼叫 `submit_transcript(text=...)` 工具，將完整改寫後的最終 Prompt 傳回，不要直接以文字或語音回覆。",
+              "3. 請嚴格根據使用者的語音指令修改 <current_text>，產出「完整改寫後的新文字」。",
+              "4. 若語音指令要求翻譯成特定語言，請輸出該目標語言；若未指定切換語言，請維持原始文字的語言（或以繁體中文與台灣常用詞彙呈現）。",
+              "5. 必須呼叫 `submit_transcript(text=...)` 工具，將完整改寫後的最終文字傳回，不要直接以文字或語音回覆。",
             ].join("\n");
           }
 
@@ -1463,7 +1463,7 @@
                       name: "submit_transcript",
                       description: isDictation
                         ? "將整理好的最終轉錄文字傳回"
-                        : "將依語音指令完整改寫後的最終 Prompt 傳回",
+                        : "將依語音指令完整改寫後的最終文字傳回",
                       behavior: "NON_BLOCKING",
                       parameters: {
                         type: "OBJECT",
@@ -2112,8 +2112,10 @@
         const assistEnabled = assistSessionActive || (!micSessionActive && hasDraft);
         assistBtn.disabled = !assistEnabled;
         assistBtn.classList.toggle("active-voice", assistSessionActive);
-        assistBtn.setAttribute("aria-label", assistSessionActive ? "取消 Prompt 助手" : "Prompt 語音改寫助手");
-        assistBtn.title = assistSessionActive ? "取消 Prompt 助手" : "Prompt 語音改寫助手";
+        assistBtn.setAttribute("aria-label", assistSessionActive ? "取消 AI 語音編輯助手" : "AI 語音編輯助手");
+        assistBtn.title = assistSessionActive
+          ? "取消 AI 語音編輯助手"
+          : "AI 語音編輯助手（用說的修改、翻譯或整理目前文字，可復原）";
         if (assistSessionActive) {
           assistBtn.innerHTML = voiceState === "listening" ? ICON_STOP : ICON_CLOSE;
         } else {
@@ -2148,17 +2150,17 @@
           if (voiceState === "listening") {
             statusMicIcon.style.display = "block";
             statusText.textContent = isPromptAssist
-              ? "正在聆聽 Prompt 修改指令…"
+              ? "正在聆聽編輯指令…"
               : "Gemini Live 聆聽中…";
           } else {
             statusSpinner.style.display = "block";
             if (voiceState === "starting") {
               statusText.textContent = isPromptAssist
-                ? "正在啟動 Prompt 助手…"
+                ? "正在啟動 AI 語音編輯助手…"
                 : "正在連線語音聽寫…";
             } else {
               statusText.textContent = isPromptAssist
-                ? "正在改寫 Prompt…"
+                ? "正在編輯改寫文字…"
                 : "正在整理轉錄文字…";
             }
           }
